@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>工場リセット15</title>
+<meta name="theme-color" content="#21493e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="工場リセット">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 現場の道具。短く、力強く、迷わせない
+   IDEA: 工場の床。日々の掃除で床タイルが1枚ずつ塗られていく
+   PICTURE: 朝・昼の2枚の作業札と、大きなタイマー円、16週分の床タイル
+   COLOUR+TYPE: 工作機械のグリーン、コンクリート床のグレー、安全通路の黄色 / Zen Kaku Gothic New + Barlow Condensed(数字)
+   LAYOUT: 1カラム。上に今日の札、下に記録。スマホ片手操作が前提 */
+:root{color-scheme:light dark;--bg:light-dark(#e8eae5,#101613);--card:light-dark(#fbfbf8,#19211d);--ink:light-dark(#17201c,#e6ebe7);--mute:light-dark(#56635d,#9aa8a1);--line:light-dark(#d1d6cf,#2b3630);--mach:light-dark(#21493e,#1a3d33);--ok:light-dark(#2a6b57,#4aa585);--ok2:light-dark(#3f8a72,#357d65);--yel:#f2c200;--t0:light-dark(#d9ddd6,#232c27)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Barlow Condensed","Zen Kaku Gothic New",sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,14px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4vw,14px,env(safe-area-inset-left))}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+h2{font-size:20px;font-weight:900;margin:0 0 12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--mach);color:#f3f5f2;border-bottom:6px solid var(--yel)}
+.top{padding-top:env(safe-area-inset-top)}
+.top .wrap{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-block:14px;flex-wrap:wrap}
+.top h1{margin:0;font-size:22px;font-weight:900;letter-spacing:.02em}
+.top p{margin:0;font-size:13px;opacity:.85}
+.hero{padding:18px 0 8px}
+.meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.sync.warn{color:light-dark(#9a5b00,#f0b54a)}
+.meta .r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#login{min-height:36px;padding:0 12px;font-size:13px;font-weight:700;background:var(--mach);color:#fff;border-color:var(--mach)}
+.streak{display:flex;align-items:flex-end;gap:14px;margin:6px 0 14px;flex-wrap:wrap}
+.streak .big{font-size:clamp(64px,16vw,96px);line-height:.9;border-bottom:8px solid var(--yel)}
+.streak .lbl{font-size:18px;font-weight:900}
+.streak .hint{font-size:14px;color:var(--mute);font-weight:500}
+.plates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.plate{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden}
+.plate .h{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.plate .h b{font-size:30px;font-weight:900;line-height:1}
+.plate .h span{font-size:13px;color:var(--mute)}
+.plate .go{background:var(--yel);border:0;color:#1a1a12;font-weight:900;font-size:18px;min-height:56px}
+.plate .sub{background:none;border:0;color:var(--mute);font-size:14px;min-height:40px;text-decoration:underline;text-underline-offset:3px}
+.plate.done{background:#276551;border-color:#276551;color:#f4f8f5}
+.plate.done .h span{color:#dce9e3}
+.plate .chk{display:flex;align-items:center;gap:10px;min-height:56px}
+.plate .chk svg{flex:none}
+.plate .chk .m{font-size:34px;line-height:1}
+.plate.done .sub{color:#dce9e3}
+.plate.now:not(.done){box-shadow:0 0 0 3px var(--yel)}
+.focus{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.focus .k{font-size:13px;color:var(--mute)}
+.focus .v{font-size:18px;font-weight:900;margin:2px 0 8px}
+.focus ul{margin:0;padding-left:1.2em;color:var(--mute);font-size:15px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<header class="top"><div class="wrap"><h1>工場リセット15</h1><p>朝15分・昼休憩後15分の掃除と片付け</p></div></header>
+<main class="wrap">
+<section class="hero">
+  <div class="meta"><span id="date"></span><span class="r"><span id="sync" class="sync">この端末に保存</span><button id="login" hidden>Googleでログインして同期</button></span></div>
+  <div class="streak"><span class="big num" id="cur">0</span><span><span class="lbl">日連続</span><br><span class="hint" id="hint"></span></span></div>
+  <div class="plates" id="plates"></div>
+  <div class="focus" id="focus"></div>
+  <p class="note">初期の「やること」「重点エリア」は5軸加工の工場を想定した例です。下の設定で書き換えられます。</p>
+</section>
+
+<style>
+.rec{padding:26px 0 8px}
+.floor{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px}
+.dows{display:grid;grid-template-rows:repeat(7,1fr);font-size:11px;color:var(--mute);align-items:center}
+.tiles{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+.t{aspect-ratio:1;border-radius:3px;background:linear-gradient(135deg,var(--a,var(--t0)) 0 50%,var(--b,var(--t0)) 50% 100%)}
+.t.off{background:repeating-linear-gradient(45deg,var(--t0) 0 2px,transparent 2px 5px)}
+.t.fut{background:none;outline:1px dashed var(--line);outline-offset:-1px}
+.t.today{outline:2px solid var(--yel);outline-offset:1px}
+.t.pop{animation:pop .6s ease-out}
+@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.25)}100%{transform:none}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 0 0}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat .v{font-size:clamp(28px,7vw,40px);line-height:1}
+.stat .v small{font-size:16px;margin-left:2px}
+.stat .k{font-size:13px;color:var(--mute)}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.bd{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:999px;border:1px solid var(--line);font-size:14px;color:var(--mute);background:var(--card)}
+.bd svg{flex:none}
+.bd.on{color:var(--ink);border-color:var(--ok);font-weight:700}
+</style>
+<section class="rec">
+  <h2>床の記録 <span style="font-size:13px;font-weight:500;color:var(--mute)">直近16週</span></h2>
+  <div class="floor"><div class="dows" id="dows"></div><div class="tiles" id="tiles"></div></div>
+  <div class="legend"><span><i style="background:linear-gradient(135deg,var(--ok) 0 50%,var(--t0) 50%)"></i>朝</span><span><i style="background:linear-gradient(135deg,var(--t0) 0 50%,var(--ok2) 50%)"></i>昼</span><span><i style="background:repeating-linear-gradient(45deg,var(--t0) 0 2px,transparent 2px 5px)"></i>休み（稼働日外）</span></div>
+  <div class="stats" id="stats"></div>
+  <h2>バッジ</h2>
+  <div class="badges" id="badges"></div>
+</section>
+
+<style>
+details.set{margin:26px 0 40px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 16px}
+details.set summary{min-height:48px;display:flex;align-items:center;font-weight:900;cursor:pointer}
+.f{margin:14px 0}
+.f label,.f .lb{display:block;font-size:14px;font-weight:700;margin-bottom:6px}
+.f input,.f textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.f textarea{min-height:140px;resize:vertical}
+.dayb{display:flex;gap:6px;flex-wrap:wrap}
+.dayb button{min-width:44px;padding:0}
+.dayb button[aria-pressed=true]{background:var(--mach);color:#fff;border-color:var(--mach)}
+.fg{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:6px 8px;align-items:center}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pri{background:var(--mach);color:#fff;border-color:var(--mach);font-weight:700}
+.msg{font-size:14px;color:var(--ok)}
+</style>
+<details class="set" id="setbox">
+  <summary>設定・データ</summary>
+  <div class="f"><label for="mins">1回の時間（分）</label><input id="mins" type="number" min="1" max="60" inputmode="numeric" style="max-width:120px"></div>
+  <div class="f"><span class="lb">稼働日（連続記録の対象日）</span><div class="dayb" id="dayb"></div></div>
+  <div class="f"><label for="every">毎回やること（1行に1つ）</label><textarea id="every"></textarea></div>
+  <div class="f"><span class="lb">曜日ごとの重点エリア</span><div class="fg" id="fg"></div></div>
+  <div class="row"><button class="pri" id="saveSet">設定を保存</button><span class="msg" id="setMsg"></span></div>
+  <div class="f" style="margin-top:22px"><span class="lb">アカウント</span>
+    <div class="row"><span id="acct" class="msg" style="color:var(--mute)">未ログイン</span><button id="logout" hidden>ログアウト</button></div></div>
+  <div class="f" style="margin-top:22px"><span class="lb">データの控え・復元</span>
+    <div class="row"><button id="copy">データをコピー</button><span class="msg" id="copyMsg"></span></div>
+    <textarea id="imp" placeholder="控えておいたデータを貼り付けて「復元」" style="min-height:80px;margin-top:8px"></textarea>
+    <div class="row" style="margin-top:8px"><button id="doImp">復元</button><span class="msg" id="impMsg"></span></div>
+  </div>
+  <p class="note" style="margin-bottom:14px">工場リセット15 v1.0.0</p>
+</details>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top)) max(4vw,14px) calc(24px + env(safe-area-inset-bottom))}
+.ov.on{display:flex}
+#run{background:var(--mach);color:#f3f5f2}
+#run .in{width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px}
+#run .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+#run .hd b{font-size:22px;font-weight:900}
+#run .hd span{font-size:14px;opacity:.85}
+.ring{position:relative;width:min(72vw,300px);aspect-ratio:1;margin:4px auto}
+.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .c .num{font-size:clamp(64px,19vw,92px);line-height:1}
+.ring .c small{font-size:14px;opacity:.85}
+#run.over .ring .c .num{color:var(--yel)}
+.fz{background:rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;font-size:15px}
+.fz b{color:var(--yel)}
+.cl{display:flex;flex-direction:column;gap:6px}
+.cl button{display:flex;align-items:center;gap:10px;text-align:left;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);color:#f3f5f2;padding:8px 12px;min-height:48px}
+.cl button .bx{flex:none;width:24px;height:24px;border-radius:6px;border:2px solid rgba(255,255,255,.6);display:grid;place-items:center;color:transparent}
+.cl button[aria-pressed=true] .bx{background:var(--yel);border-color:var(--yel);color:#1a1a12}
+.cl button[aria-pressed=true] .tx{opacity:.6;text-decoration:line-through}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+.ctl button{min-height:56px;font-weight:900;font-size:17px;border:0}
+#fin{background:var(--yel);color:#1a1a12}
+#pz{background:rgba(255,255,255,.14);color:#fff}
+#cx{background:none;border:0;color:#f3f5f2;opacity:.8;text-decoration:underline;min-height:40px}
+#cele{background:color-mix(in srgb,var(--bg) 92%,transparent);justify-content:center}
+#cele .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px 22px;max-width:420px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+#cele .ck path{stroke-dasharray:60;stroke-dashoffset:60;animation:draw .5s .1s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+#cele h3{font-size:24px;font-weight:900;margin:8px 0 2px}
+#cele .plus{font-size:48px;line-height:1;color:var(--ok);margin:6px 0}
+#cele p{margin:4px 0;color:var(--mute)}
+#cele .nb{margin:12px 0 4px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#cele button{margin-top:16px;width:100%;background:var(--mach);color:#fff;border:0;font-weight:900;min-height:52px}
+</style>
+<div class="ov" id="run" role="dialog" aria-modal="true" aria-labelledby="rt">
+  <div class="in">
+    <div class="hd"><b id="rt">朝の15分</b><span id="rs"></span></div>
+    <div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="14"/><circle id="arc" cx="100" cy="100" r="88" fill="none" stroke="#f2c200" stroke-width="14" stroke-linecap="round" stroke-dasharray="552.9" stroke-dashoffset="0"/></svg>
+      <div class="c"><span class="num" id="tm">15:00</span><small id="tst">残り時間</small></div></div>
+    <div class="fz">今日の重点：<b id="rf"></b></div>
+    <div class="cl" id="cl"></div>
+    <div class="ctl"><button id="pz">一時停止</button><button id="fin">完了して記録</button></div>
+    <button id="cx">やめる（記録しない）</button>
+  </div>
+</div>
+<div class="ov" id="cele" role="dialog" aria-modal="true" aria-labelledby="ct">
+  <div class="card">
+    <svg class="ck" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="34" fill="var(--ok)"/><path d="M20 37l11 11 22-24" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h3 id="ct">完了</h3>
+    <div class="plus num" id="cp">+15分</div>
+    <p id="c1"></p><p id="c2"></p>
+    <div class="nb" id="cnb"></div>
+    <button id="cclose">閉じる</button>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+{
+const DOW='日月火水木金土', SL={am:'朝',pm:'昼'}, SN={am:'始業後',pm:'昼休憩後'};
+const DEF={mins:15,days:[1,2,3,4,5],every:['切粉を回収・分別する','工具・ホルダーを定位置に戻す','作業台の上を空にする','床を掃く・油を拭く','ゴミをまとめる'],focus:['不要品の仕分け（捨てる／戻す）','マシニングセンタ周り（カバー・窓・飛散クーラント）','工具棚・ツーリング','材料置き場・端材の整理','測定具・検査エリア','通路・出入口・ゴミ出し','不要品の仕分け（捨てる／戻す）']};
+const BADGES=[['はじめの1回',s=>s.n>=1],['1日2回達成',s=>s.full>=1],['3日連続',s=>s.best>=3],['5日連続',s=>s.best>=5],['10日連続',s=>s.best>=10],['20日連続',s=>s.best>=20],['通算30回',s=>s.n>=30],['通算100回',s=>s.n>=100],['累計10時間',s=>s.min>=600],['累計25時間',s=>s.min>=1500],['累計50時間',s=>s.min>=3000]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>key(new Date());
+const parseK=k=>{const p=k.split('-').map(Number);return new Date(p[0],p[1]-1,p[2],12)};
+const LS='fr15-state',LR='fr15-run';
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+function norm(o){
+  const s=Object.assign({},DEF,(o&&o.set)||{});
+  if(!Array.isArray(s.days))s.days=DEF.days.slice();
+  if(!Array.isArray(s.every))s.every=DEF.every.slice();
+  if(!Array.isArray(s.focus)||s.focus.length!==7)s.focus=DEF.focus.slice();
+  s.mins=Math.min(60,Math.max(1,Math.round(+s.mins)||15));
+  return {v:1,set:s,log:(o&&o.log&&typeof o.log==='object')?o.log:{},at:(o&&+o.at)||0};
+}
+let S=norm(lsGet(LS)), ref=null, chain=Promise.resolve(), wt=0, run=lsGet(LR), wl=null, actx=null, lastPop=null;
+
+function sync(t,cls){const e=$('sync');e.textContent=t;e.className='sync '+(cls||'')}
+function save(){
+  S.at=Date.now();lsSet(LS,S);render();
+  if(!ref)return;
+  clearTimeout(wt);
+  wt=setTimeout(()=>{const body=JSON.parse(JSON.stringify(S));const r0=ref;chain=chain.then(()=>r0&&r0.set(body)).then(()=>sync('端末間で同期中')).catch(()=>sync('同期に失敗（この端末には保存済み）','warn'))},400);
+}
+
+/* ---- 集計 ---- */
+function stats(){
+  const L=S.log,days=S.set.days,t=today();
+  const both=k=>!!(L[k]&&L[k].am&&L[k].pm), work=d=>days.includes(d.getDay());
+  let n=0,min=0,full=0;
+  for(const k in L){const d=L[k];for(const s of ['am','pm'])if(d&&d[s]){n++;min+=+d[s].m||0}if(both(k))full++}
+  let cur=0;const d=new Date();d.setHours(12,0,0,0);
+  for(let i=0;i<1000;i++){const k=key(d);if(both(k))cur++;else if(work(d)&&k!==t)break;d.setDate(d.getDate()-1)}
+  let best=cur,r=0;const ks=Object.keys(L).sort();
+  if(ks.length){const e=new Date();e.setHours(12,0,0,0);for(const x=parseK(ks[0]);x<=e;x.setDate(x.getDate()+1)){const k=key(x);if(both(k)){r++;if(r>best)best=r}else if(work(x)&&k!==t)r=0}}
+  const now=new Date();let num=0,den=0;
+  for(let i=1;i<=now.getDate();i++){const x=new Date(now.getFullYear(),now.getMonth(),i,12);const k=key(x),dd=L[k]||{},c=(dd.am?1:0)+(dd.pm?1:0);if(work(x)&&k!==t){den+=2;num+=c}else{den+=c;num+=c}}
+  return {n,min,full,cur,best,rate:den?Math.round(num/den*100):null};
+}
+const badgeSet=st=>BADGES.filter(b=>b[1](st)).map(b=>b[0]);
+const medal=on=>`<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 1.5l8.2 4.75v9.5L11 20.5l-8.2-4.75v-9.5z" fill="${on?'var(--yel)':'none'}" stroke="${on?'var(--ok)':'currentColor'}" stroke-width="1.6"/>${on?'<path d="M7 11.2l2.8 2.8L15 8.6" fill="none" stroke="#1a1a12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>':''}</svg>`;
+
+/* ---- 描画 ---- */
+function render(){
+  const now=new Date(),t=today(),dd=S.log[t]||{},st=stats(),work=S.set.days.includes(now.getDay());
+  $('date').textContent=`${now.getMonth()+1}月${now.getDate()}日（${DOW[now.getDay()]}）${work?'':'・稼働日外'}`;
+  $('cur').textContent=st.cur;
+  const left=(dd.am?0:1)+(dd.pm?0:1);
+  $('hint').textContent=left===0?'今日は2回とも完了。お疲れさまでした':(work||left<2)?`今日あと${left}回で ${st.cur+1}日連続`:'今日は稼働日外。やれば連続に加算';
+  const nowSlot=now.getHours()<12?'am':'pm';
+  $('plates').innerHTML=['am','pm'].map(s=>{
+    const r=dd[s];
+    if(r)return `<div class="plate done"><div class="h"><b>${SL[s]}</b><span>${SN[s]}</span></div>
+      <div class="chk"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#fff"/><path d="M11 21l6 6 12-13" fill="none" stroke="var(--ok)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><span class="m num">${+r.m||0}</span> 分</span></div>
+      <button class="sub" data-undo="${s}">取り消す</button></div>`;
+    return `<div class="plate${s===nowSlot?' now':''}"><div class="h"><b>${SL[s]}</b><span>${SN[s]} ${S.set.mins}分</span></div>
+      <button class="go" data-go="${s}">開始</button><button class="sub" data-quick="${s}">タイマーなしで記録</button></div>`;
+  }).join('');
+  $('focus').innerHTML=`<div class="k">今日の重点エリア</div><div class="v">${esc(S.set.focus[now.getDay()]||'—')}</div><div class="k">毎回やること</div><ul>${S.set.every.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  /* 床タイル: 16週、月曜はじまり */
+  const start=new Date();start.setHours(12,0,0,0);start.setDate(start.getDate()-((start.getDay()+6)%7)-7*15);
+  let h='';
+  for(let i=0;i<112;i++){
+    const x=new Date(start);x.setDate(start.getDate()+i);const k=key(x),r=S.log[k]||{},fut=k>t;
+    let cls='t',sty='';
+    if(fut)cls+=' fut';
+    else if(r.am||r.pm)sty=`--a:${r.am?'var(--ok)':'var(--t0)'};--b:${r.pm?'var(--ok2)':'var(--t0)'}`;
+    else if(!S.set.days.includes(x.getDay()))cls+=' off';
+    if(k===t)cls+=' today';
+    if(k===lastPop)cls+=' pop';
+    h+=`<div class="${cls}" style="${sty}" title="${k}${r.am?' 朝'+(+r.am.m||0)+'分':''}${r.pm?' 昼'+(+r.pm.m||0)+'分':''}"></div>`;
+  }
+  $('tiles').innerHTML=h;lastPop=null;
+  $('dows').innerHTML='月火水木金土日'.split('').map((c,i)=>`<span>${i%2?'':c}</span>`).join('');
+  $('stats').innerHTML=[[st.cur,'日','いまの連続'],[st.best,'日','最長連続'],[st.rate==null?'—':st.rate,st.rate==null?'':'%','今月の達成率'],[(st.min/60).toFixed(1),'時間','累計']].map(a=>`<div class="stat"><div class="v num">${a[0]}<small>${a[1]}</small></div><div class="k">${a[2]}</div></div>`).join('');
+  const got=badgeSet(st);
+  $('badges').innerHTML=BADGES.map(b=>{const on=got.includes(b[0]);return `<span class="bd${on?' on':''}">${medal(on)}${b[0]}</span>`}).join('');
+}
+
+/* ---- 設定 ---- */
+function fillSet(){
+  $('mins').value=S.set.mins;
+  $('dayb').innerHTML=[1,2,3,4,5,6,0].map(d=>`<button type="button" data-d="${d}" aria-pressed="${S.set.days.includes(d)}">${DOW[d]}</button>`).join('');
+  $('every').value=S.set.every.join('\n');
+  $('fg').innerHTML=[1,2,3,4,5,6,0].map(d=>`<label for="fc${d}" style="margin:0">${DOW[d]}</label><input id="fc${d}" value="${esc(S.set.focus[d]||'')}">`).join('');
+}
+$('dayb').addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')});
+$('saveSet').addEventListener('click',()=>{
+  S.set.mins=Math.min(60,Math.max(1,Math.round(+$('mins').value)||15));
+  S.set.days=[...$('dayb').querySelectorAll('button')].filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>+b.dataset.d);
+  S.set.every=$('every').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  S.set.focus=[0,1,2,3,4,5,6].map(d=>$('fc'+d).value.trim());
+  save();fillSet();$('setMsg').textContent='保存しました';setTimeout(()=>$('setMsg').textContent='',2500);
+});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));$('copyMsg').textContent='コピーしました'}catch(e){$('imp').value=JSON.stringify(S);$('copyMsg').textContent='下の欄に出しました。手動でコピーしてください'}});
+$('doImp').addEventListener('click',()=>{try{const o=JSON.parse($('imp').value);if(!o||typeof o.log!=='object')throw 0;S=norm(o);save();fillSet();$('impMsg').textContent='復元しました';$('imp').value=''}catch(e){$('impMsg').textContent='データの形式が正しくありません'}});
+
+/* ---- 記録 ---- */
+function record(slot,date,m,c){
+  const before=badgeSet(stats());
+  S.log[date]=Object.assign({},S.log[date]||{},{[slot]:{m,c,t:Date.now()}});
+  lastPop=date;save();
+  const st=stats(),nb=badgeSet(st).filter(b=>!before.includes(b)),dd=S.log[date];
+  $('ct').textContent=`${SL[slot]}の${S.set.mins}分 完了`;
+  $('cp').textContent=`+${m}分`;
+  $('c1').textContent=`今日 ${(dd.am?1:0)+(dd.pm?1:0)}/2 ・ 連続 ${st.cur}日`;
+  $('c2').textContent=`累計 ${(st.min/60).toFixed(1)}時間 ・ 通算 ${st.n}回`;
+  $('cnb').innerHTML=nb.map(b=>`<span class="bd on">${medal(true)}${esc(b)} 獲得</span>`).join('');
+  const ck=document.querySelector('#cele .ck');ck.replaceWith(ck.cloneNode(true));
+  $('cele').classList.add('on');$('cclose').focus();
+}
+$('cclose').addEventListener('click',()=>$('cele').classList.remove('on'));
+let undoArm=null;
+$('plates').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.go)startRun(b.dataset.go);
+  else if(b.dataset.quick)record(b.dataset.quick,today(),S.set.mins,null);
+  else if(b.dataset.undo){
+    const s=b.dataset.undo;
+    if(undoArm!==s){undoArm=s;b.textContent='もう一度押すと取り消し';setTimeout(()=>{if(undoArm===s){undoArm=null;render()}},3000);return}
+    undoArm=null;const d=Object.assign({},S.log[today()]);delete d[s];
+    if(Object.keys(d).length)S.log[today()]=d;else delete S.log[today()];save();
+  }
+});
+
+/* ---- タイマー ---- */
+const ARC=552.9;
+function beep(){try{if(!actx)return;const t0=actx.currentTime;[0,.35,.7].forEach(o=>{const g=actx.createGain(),os=actx.createOscillator();os.type='square';os.frequency.value=880;g.gain.setValueAtTime(.0001,t0+o);g.gain.exponentialRampToValueAtTime(.25,t0+o+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+o+.25);os.connect(g).connect(actx.destination);os.start(t0+o);os.stop(t0+o+.3)})}catch(e){}try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}}
+async function wake(){try{wl=navigator.wakeLock?await navigator.wakeLock.request('screen'):null}catch(e){wl=null}}
+function unwake(){try{wl&&wl.release()}catch(e){}wl=null}
+function startRun(slot){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}
+  const n=Date.now();run={slot,date:today(),end:n+S.set.mins*60000,left:null,checks:[],beeped:false};
+  lsSet(LR,run);openRun();wake();
+}
+const remain=()=>run.left!=null?run.left:run.end-Date.now();
+function openRun(){
+  $('rt').textContent=`${SL[run.slot]}の${S.set.mins}分`;
+  $('rs').textContent=SN[run.slot];
+  $('rf').textContent=S.set.focus[parseK(run.date).getDay()]||'—';
+  $('cl').innerHTML=S.set.every.map((x,i)=>`<button type="button" data-i="${i}" aria-pressed="${run.checks.includes(i)}"><span class="bx">✓</span><span class="tx">${esc(x)}</span></button>`).join('');
+  $('run').classList.add('on');tick();
+}
+function tick(){
+  if(!run)return;
+  const l=remain(),tot=S.set.mins*60000,a=Math.abs(l),mm=Math.floor(a/60000),ss=Math.floor(a%60000/1000);
+  $('tm').textContent=(l<0?'+':'')+mm+':'+String(ss).padStart(2,'0');
+  $('arc').setAttribute('stroke-dashoffset',String(l<=0?0:ARC*(1-l/tot)));
+  $('run').classList.toggle('over',l<=0);
+  $('tst').textContent=l<=0?'時間です。超過分も記録されます':run.left!=null?'一時停止中':'残り時間';
+  $('pz').textContent=run.left!=null?'再開':'一時停止';
+  if(l<=0&&!run.beeped){run.beeped=true;lsSet(LR,run);beep()}
+}
+setInterval(tick,250);
+$('cl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!run)return;const i=+b.dataset.i,on=run.checks.includes(i);run.checks=on?run.checks.filter(x=>x!==i):run.checks.concat(i);b.setAttribute('aria-pressed',!on);lsSet(LR,run)});
+$('pz').addEventListener('click',()=>{if(!run)return;if(run.left!=null){run.end=Date.now()+run.left;run.left=null;wake()}else{run.left=run.end-Date.now();unwake()}lsSet(LR,run);tick()});
+$('fin').addEventListener('click',()=>{if(!run)return;const m=Math.max(1,Math.round((S.set.mins*60000-remain())/60000)),r=run;run=null;lsSet(LR,null);unwake();$('run').classList.remove('on');record(r.slot,r.date,m,r.checks.length)});
+let cxArm=false;
+$('cx').addEventListener('click',()=>{if(!cxArm){cxArm=true;$('cx').textContent='もう一度押すと記録せずに終了';setTimeout(()=>{cxArm=false;$('cx').textContent='やめる（記録しない）'},3000);return}cxArm=false;$('cx').textContent='やめる（記録しない）';run=null;lsSet(LR,null);unwake();$('run').classList.remove('on')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(run&&run.left==null)wake();render()}});
+
+/* ---- 起動 ---- */
+render();fillSet();
+if(run&&run.slot&&run.date)openRun();else run=null;
+/* ---- 同期: Firebase（Tennis DBと同じプロジェクト、別パス users/{uid}/factoryReset/state） ---- */
+function mergeLogs(a,b){const o={};for(const k of new Set([...Object.keys(a||{}),...Object.keys(b||{})])){const x=(a||{})[k]||{},y=(b||{})[k]||{},d={};for(const sl of ['am','pm']){const p=x[sl],q=y[sl];if(p&&q)d[sl]=(+q.t||0)>(+p.t||0)?q:p;else if(p||q)d[sl]=p||q}if(d.am||d.pm)o[k]=d}return o}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if(!window.firebase){sync('この端末に保存（同期は通信できる時に）','warn')}
+else{
+  const fbApp=firebase.initializeApp({apiKey:"AIzaSyAXWAtHjBOi31FoNXZiAwW-A7ywZcDY2mM",authDomain:"tennis-db-ca9ae.firebaseapp.com",projectId:"tennis-db-ca9ae",storageBucket:"tennis-db-ca9ae.firebasestorage.app",messagingSenderId:"1031131288345",appId:"1:1031131288345:web:2adcb9f2eeafa5801ceb88"});
+  const fbAuth=firebase.auth(),fbDb=firebase.firestore();
+  fbDb.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  let unsub=null;
+  $('login').addEventListener('click',async()=>{
+    try{await fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}
+    catch(e){try{await fbAuth.signInWithRedirect(new firebase.auth.GoogleAuthProvider())}catch(e2){sync('ログインに失敗しました','warn')}}
+  });
+  $('logout').addEventListener('click',()=>fbAuth.signOut());
+  fbAuth.onAuthStateChanged(u=>{
+    if(unsub){unsub();unsub=null}
+    if(!u){ref=null;$('login').hidden=false;$('logout').hidden=true;$('acct').textContent='未ログイン（この端末だけに保存）';sync('この端末だけに保存');return}
+    $('login').hidden=true;$('logout').hidden=false;$('acct').textContent=(u.email||'ログイン中')+' で同期';
+    ref=fbDb.collection('users').doc(u.uid).collection('factoryReset').doc('state');
+    sync('同期先に接続中…');
+    let first=true;const to=setTimeout(()=>sync('同期先に接続できません（この端末に保存中）','warn'),10000);
+    unsub=ref.onSnapshot(snap=>{
+      if(snap.metadata.hasPendingWrites)return;
+      if(!snap.metadata.fromCache)clearTimeout(to);
+      if(first&&!snap.metadata.fromCache){
+        first=false;
+        if(snap.exists){
+          const r=norm(snap.data()),merged=mergeLogs(r.log,S.log),setNewer=S.at>r.at?S.set:r.set;
+          const changed=JSON.stringify(merged)!==JSON.stringify(r.log)||JSON.stringify(setNewer)!==JSON.stringify(r.set);
+          S={v:1,set:setNewer,log:merged,at:Math.max(S.at,r.at)};lsSet(LS,S);render();fillSet();
+          if(changed)setTimeout(save,0);
+        }else if(Object.keys(S.log).length||S.at)setTimeout(save,0);
+        sync('端末間で同期中');return;
+      }
+      if(snap.exists){const r=norm(snap.data());if(r.at>S.at){S=r;lsSet(LS,S);render();fillSet()}}
+      if(!snap.metadata.fromCache)sync('端末間で同期中');
+    },()=>{clearTimeout(to);sync('同期エラー（この端末に保存中）','warn')});
+  });
+}
+}
+</script>
+</body>
+</html>

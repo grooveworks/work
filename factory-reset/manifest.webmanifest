@@ -1,0 +1,16 @@
+{
+  "name": "工場リセット15",
+  "short_name": "工場リセット",
+  "description": "朝15分・昼休憩後15分の工場の掃除と片付けを習慣にするアプリ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e8eae5",
+  "theme_color": "#21493e",
+  "lang": "ja",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
