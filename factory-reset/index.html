@@ -155,6 +155,15 @@ details.set summary{min-height:48px;display:flex;align-items:center;font-weight:
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pri{background:var(--mach);color:#fff;border-color:var(--mach);font-weight:700}
 .msg{font-size:14px;color:var(--ok)}
+.msg.ng{color:light-dark(#b3261e,#ff8a80)}
+.wst{counter-reset:st;list-style:none;margin:0;padding:0}
+.wst>li{counter-increment:st;position:relative;padding:10px 0 10px 34px;border-top:1px solid var(--line);font-size:15px;line-height:1.6}
+.wst>li::before{content:counter(st);position:absolute;left:0;top:10px;width:24px;height:24px;border-radius:50%;background:var(--mach);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center}
+.wst ul{margin:4px 0 0;padding-left:1.1em;font-size:14px;color:var(--mute)}
+.wk{font-size:13px;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;white-space:pre-line}
+.cp{min-height:36px;font-size:13px;padding:0 12px;margin:2px 4px 2px 0;font-weight:700}
+.cp.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.wsrc{font-size:11px;font-weight:700;background:rgba(255,255,255,.2);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:2px}
 </style>
 <details class="set" id="setbox">
   <summary>設定・データ</summary>
@@ -164,12 +173,13 @@ details.set summary{min-height:48px;display:flex;align-items:center;font-weight:
   <div class="row"><button class="pri" id="saveSet">設定を保存</button><span class="msg" id="setMsg"></span></div>
   <div class="f" style="margin-top:22px"><span class="lb">アカウント</span>
     <div class="row"><span id="acct" class="msg" style="color:var(--mute)">未ログイン</span><button id="logout" hidden>ログアウト</button></div></div>
+  <div class="f" style="margin-top:22px"><span class="lb">Apple Watch連携</span><div id="wbox"></div></div>
   <div class="f" style="margin-top:22px"><span class="lb">データの控え・復元</span>
     <div class="row"><button id="copy">データをコピー</button><span class="msg" id="copyMsg"></span></div>
     <textarea id="imp" placeholder="控えておいたデータを貼り付けて「復元」" style="min-height:80px;margin-top:8px"></textarea>
     <div class="row" style="margin-top:8px"><button id="doImp">復元</button><span class="msg" id="impMsg"></span></div>
   </div>
-  <p class="note" style="margin-bottom:14px">工場リセット15 v1.1.0</p>
+  <p class="note" style="margin-bottom:14px">工場リセット15 v1.2.0</p>
 </details>
 </main>
 
@@ -283,6 +293,7 @@ function norm(o){
   s.mins=Math.min(60,Math.max(1,Math.round(+s.mins)||15));
   return {v:2,set:s,log:(o&&o.log&&typeof o.log==='object')?o.log:{},earned:(o&&o.earned&&typeof o.earned==='object')?o.earned:{},at:(o&&+o.at)||0};
 }
+let FB=null, inboxUnsub=null, inboxKey=null, loginSettled=false;
 let S=norm(lsGet(LS)), ref=null, chain=Promise.resolve(), wt=0, run=lsGet(LR), wl=null, actx=null, lastPop=null, pend=null;
 
 function sync(t,cls){const e=$('sync');e.textContent=t;e.className='sync '+(cls||'')}
@@ -358,7 +369,7 @@ function render(){
     const r=dd[s];
     if(r)return `<div class="plate done"><div class="h"><b>${SL[s]}</b><span>${SN[s]}</span></div>
       <div class="chk"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#fff"/><path d="M11 21l6 6 12-13" fill="none" stroke="#276551" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><span class="m num">${+r.m||0}</span> 分</span></div>
-      ${Array.isArray(r.a)&&r.a.length?`<div class="ar">${r.a.map(esc).join('・')}</div>`:''}
+      ${Array.isArray(r.a)&&r.a.length?`<div class="ar">${r.a.map(esc).join('・')}${r.src==='w'?'<span class="wsrc">Watch</span>':''}</div>`:''}
       <button class="sub" data-undo="${s}">取り消す</button></div>`;
     return `<div class="plate${s===nowSlot?' now':''}"><div class="h"><b>${SL[s]}</b><span>${SN[s]} ${S.set.mins}分</span></div>
       <button class="go" data-go="${s}">開始</button><button class="sub" data-quick="${s}">タイマーなしで記録</button></div>`;
@@ -486,6 +497,7 @@ $('bwrap').addEventListener('click',e=>{
 
 /* ---- 設定 ---- */
 function fillSet(){
+  renderWatch();
   $('mins').value=S.set.mins;
   $('dayb').innerHTML=[1,2,3,4,5,6,0].map(d=>`<button type="button" data-d="${d}" aria-pressed="${S.set.days.includes(d)}">${DOW[d]}</button>`).join('');
   $('alist').value=S.set.areas.filter(a=>!a.d).map(a=>a.n).join('\n');
@@ -536,6 +548,98 @@ $('cx').addEventListener('click',()=>{if(!cxArm){cxArm=true;$('cx').textContent=
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(run&&run.left==null)wake();render()}});
 
 /* ---- 12/3・12/4 の4回分（段ボール各15分）を1回だけ追加。同期の突き合わせが終わってから呼ぶ ---- */
+/* ---- Apple Watch連携: 受付箱 factoryInbox/{key}/events ---- */
+const API_KEY="AIzaSyAXWAtHjBOi31FoNXZiAwW-A7ywZcDY2mM";
+const inboxURL=k=>`https://firestore.googleapis.com/v1/projects/tennis-db-ca9ae/databases/(default)/documents/factoryInbox/${k}/events?key=${API_KEY}`;
+function genKey(){const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',b=new Uint8Array(40);crypto.getRandomValues(b);return [...b].map(x=>A[x%A.length]).join('')}
+let testOk=false;
+const wmsg=(t,ng)=>{const e=$('wmsg');if(e){e.textContent=t;e.className='msg'+(ng?' ng':'')}};
+function renderWatch(){
+  const box=$('wbox');if(!box)return;
+  if(!FB||!FB.uid){box.innerHTML='<p class="note" style="margin:0">Googleでログインすると設定できます。</p>';return}
+  const k=S.set.wkey;
+  if(!k){box.innerHTML='<p class="note" style="margin:0 0 8px">先にFirebaseのルールを追加してから押してください。</p><div class="row"><button class="pri" id="wmk">連携キーを作る</button><span class="msg" id="wmsg"></span></div>';return}
+  const areas=S.set.areas.filter(a=>!a.d).map(a=>a.n).join('\n');
+  box.innerHTML=`<div class="row"><button id="wtest">送信テスト</button><span class="msg" id="wmsg"></span></div>
+  <p class="note">iPhoneのショートカットアプリで、新しいショートカット「掃除」を作ります。アクション名は検索欄に入れると出てきます。</p>
+  <ol class="wst">
+  <li>「メニューから選択」を追加。項目を<b>スタート</b>と<b>記録</b>の2つにする <button class="cp" data-cp="スタート">スタート</button><button class="cp" data-cp="記録">記録</button></li>
+  <li>「スタート」の中に「タイマーを開始」を追加し、<b>${S.set.mins}分</b>にする</li>
+  <li>「記録」の中に、ここから下を順に追加：<br>「テキスト」→ 場所リストを貼る<div class="wk">${esc(areas)}</div><button class="cp" data-cp="__areas">場所リストをコピー</button></li>
+  <li>「テキストを分割」（区切り：改行）</li>
+  <li>「リストから選択」→ <b>複数を選択</b>をオン。プロンプトは <button class="cp" data-cp="どこをやった？">どこをやった？</button></li>
+  <li>「テキストを結合」（区切り：改行）</li>
+  <li>「日付をフォーマット」→ 日付は<b>現在の日付</b>、フォーマットは<b>ISO 8601</b>、<b>時刻を含める</b>をオン</li>
+  <li>「URLの内容を取得」→ URLを貼る <button class="cp" data-cp="__url">URLをコピー</button>
+    <ul><li>方法：<b>POST</b>　本文を要求：<b>JSON</b></li>
+    <li>フィールド追加→種類「辞書」、キー <button class="cp" data-cp="fields">fields</button></li>
+    <li>その辞書の中に「辞書」キー <button class="cp" data-cp="ts">ts</button>、さらにその中に「テキスト」キー <button class="cp" data-cp="stringValue">stringValue</button>、値は<b>フォーマット済みの日付</b></li>
+    <li>fieldsの中にもう1つ「辞書」キー <button class="cp" data-cp="a">a</button>、その中に「テキスト」キー stringValue、値は<b>結合されたテキスト</b></li></ul></li>
+  <li>「辞書の値を取得」→ キー <button class="cp" data-cp="name">name</button>（入力：URLの内容）</li>
+  <li>「if文」→ 条件「値がある」。中に「結果を表示」<button class="cp" data-cp="記録しました">記録しました</button>、「その他の場合」に「結果を表示」で<b>URLの内容</b></li>
+  <li>ショートカットの詳細で「Apple Watchに表示」をオン。Watchの文字盤を長押し→編集→コンプリケーションに「ショートカット：掃除」</li>
+  </ol>
+  <p class="note">送信先キー：${esc(k.slice(0,6))}… <button class="cp" id="wre">キーを作り直す</button></p>`;
+}
+async function makeKey(){
+  const k=genKey();
+  try{await FB.db.collection('factoryInboxKeys').doc(k).set({uid:FB.uid})}
+  catch(e){wmsg('キーを作れません。Firebaseのルールがまだ反映されていない可能性があります',true);return false}
+  const old=S.set.wkey;S.set.wkey=k;S.set.u=Date.now();save();
+  if(old)FB.db.collection('factoryInboxKeys').doc(old).delete().catch(()=>{});
+  startInbox();renderWatch();wmsg('キーを作りました。送信テストで確認できます');return true;
+}
+let wreArm=false;
+$('wbox').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='wmk'){b.disabled=true;await makeKey();b.disabled=false}
+  else if(b.id==='wre'){if(!wreArm){wreArm=true;b.textContent='もう一度押すと作り直す（ショートカットのURLも貼り直し）';setTimeout(()=>{wreArm=false;renderWatch()},4000);return}wreArm=false;await makeKey()}
+  else if(b.id==='wtest'){
+    testOk=false;wmsg('送信中…');
+    try{const r=await fetch(inboxURL(S.set.wkey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{ts:{stringValue:new Date().toISOString()},a:{stringValue:'__test__'}}})});
+      if(r.ok){if(!testOk)wmsg('送信OK。受付箱の確認中…')}else wmsg(`送信失敗（${r.status}）。Firebaseのルールを確認してください`,true)}
+    catch(err){wmsg('送信失敗（通信エラー）',true)}
+  }
+  else if(b.dataset.cp){
+    const v=b.dataset.cp==='__url'?inboxURL(S.set.wkey):b.dataset.cp==='__areas'?S.set.areas.filter(a=>!a.d).map(a=>a.n).join('\n'):b.dataset.cp;
+    try{await navigator.clipboard.writeText(v);const t=b.textContent;b.classList.add('ok');b.textContent='コピーしました';setTimeout(()=>{b.classList.remove('ok');b.textContent=t},1500)}catch(err){wmsg('コピーできませんでした。長押しで選択してください',true)}
+  }
+});
+function stopInbox(){if(inboxUnsub){inboxUnsub();inboxUnsub=null}inboxKey=null}
+function startInbox(){
+  if(!FB||!FB.uid||!loginSettled)return;
+  const k=S.set.wkey;if(!k){stopInbox();return}
+  if(inboxUnsub&&inboxKey===k)return;
+  stopInbox();inboxKey=k;
+  inboxUnsub=FB.db.collection('factoryInbox').doc(k).collection('events').onSnapshot(qs=>ingest(qs.docs),()=>{wmsg('受付箱を読めません。ルールかキーを確認してください',true)});
+}
+function ingest(docs){
+  if(!docs.length)return;
+  const recs=[],drop=[];let test=false,full=0;
+  for(const d of docs){
+    const x=d.data()||{},a=String(x.a||'');
+    if(a==='__test__'){test=true;drop.push(d);continue}
+    const dt=new Date(String(x.ts||''));
+    if(isNaN(dt)||sessions().some(z=>z.r.e===d.id)){drop.push(d);continue}
+    const k=key(dt),L=S.log[k]||{};let slot=dt.getHours()<12?'am':'pm';if(L[slot])slot=slot==='am'?'pm':'am';
+    if(L[slot]){full++;drop.push(d);continue}
+    const areas=[...new Set(a.split(/\n|、|,/).map(z=>z.trim()).filter(Boolean))];
+    for(const n of areas)if(!S.set.areas.find(z=>z.n===n))S.set.areas.push({n,d:null});
+    S.log[k]=Object.assign({},L,{[slot]:{m:S.set.mins,a:areas,t:dt.getTime(),e:d.id,src:'w'}});
+    recs.push({k,slot,areas});drop.push(d);
+  }
+  if(test){testOk=true;wmsg('受付箱OK。Watchからの記録を受け取れます')}
+  if(recs.length){
+    const nb=newlyEarned(today());lastPop=recs[recs.length-1].k;save();
+    const st=stats();
+    showCele({title:'Apple Watchから記録',plus:`+${S.set.mins*recs.length}分`,badges:nb,lines:[
+      ...recs.map(r=>{const d=parseK(r.k);return `${d.getMonth()+1}/${d.getDate()} ${SL[r.slot]}：${r.areas.join('・')||'場所なし'}`}),
+      ...(full?[`朝・昼が埋まっていた日の${full}件は取り込みませんでした`]:[]),
+      `連続 ${st.cur}日 ・ 累計 ${(st.min/60).toFixed(1)}時間`]});
+  }else if(full)wmsg(`朝・昼が埋まっていた日の${full}件は取り込みませんでした`);
+  for(const d of drop)d.ref.delete().catch(()=>{});
+}
+
 let settled=false;
 function settle(){
   if(settled)return;settled=true;
@@ -565,6 +669,7 @@ if(!window.firebase){sync('この端末に保存（同期は通信できる時�
 else{
   const fbApp=firebase.initializeApp({apiKey:"AIzaSyAXWAtHjBOi31FoNXZiAwW-A7ywZcDY2mM",authDomain:"tennis-db-ca9ae.firebaseapp.com",projectId:"tennis-db-ca9ae",storageBucket:"tennis-db-ca9ae.firebasestorage.app",messagingSenderId:"1031131288345",appId:"1:1031131288345:web:2adcb9f2eeafa5801ceb88"});
   const fbAuth=firebase.auth(),fbDb=firebase.firestore();
+  FB={auth:fbAuth,db:fbDb,uid:null};
   fbDb.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   let unsub=null;
   $('login').addEventListener('click',async()=>{
@@ -574,7 +679,9 @@ else{
   $('logout').addEventListener('click',()=>fbAuth.signOut());
   fbAuth.onAuthStateChanged(u=>{
     if(unsub){unsub();unsub=null}
-    if(!u){ref=null;$('login').hidden=false;$('logout').hidden=true;$('acct').textContent='未ログイン（この端末だけに保存）';sync('この端末だけに保存');settle();return}
+    stopInbox();loginSettled=false;FB.uid=u?u.uid:null;
+    if(!u){ref=null;$('login').hidden=false;$('logout').hidden=true;$('acct').textContent='未ログイン（この端末だけに保存）';sync('この端末だけに保存');renderWatch();settle();return}
+    renderWatch();
     $('login').hidden=true;$('logout').hidden=false;$('acct').textContent=(u.email||'ログイン中')+' で同期';
     ref=fbDb.collection('users').doc(u.uid).collection('factoryReset').doc('state');
     sync('同期先に接続中…');
@@ -590,9 +697,9 @@ else{
           S={v:2,set:setNewer,log:merged,earned,at:Math.max(S.at,r.at)};lsSet(LS,S);render();fillSet();
           if(changed)setTimeout(save,0);
         }else if(Object.keys(S.log).length||S.at)setTimeout(save,0);
-        sync('端末間で同期中');settled=false;settle();return;
+        sync('端末間で同期中');settled=false;settle();loginSettled=true;renderWatch();startInbox();return;
       }
-      if(snap.exists){const r=norm(snap.data());if(r.at>S.at){S=r;lsSet(LS,S);render();fillSet()}}
+      if(snap.exists){const r=norm(snap.data());if(r.at>S.at){S=r;lsSet(LS,S);render();fillSet();startInbox()}}
       if(!snap.metadata.fromCache)sync('端末間で同期中');
     },()=>{clearTimeout(to);sync('同期エラー（この端末に保存中）','warn');settle()});
   });

@@ -1,0 +1,21 @@
+    // ===== 工場リセット15：Apple Watch連携（ここから） =====
+    // 連携キー：ログインした本人だけが自分用のキーを作れる
+    match /factoryInboxKeys/{key} {
+      allow create: if request.auth != null
+        && key.size() >= 32
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow get, delete: if request.auth != null
+        && resource.data.uid == request.auth.uid;
+    }
+    // 受付箱：キーを知っていれば「追加だけ」できる（読めない・消せない）
+    match /factoryInbox/{key}/events/{id} {
+      allow create: if exists(/databases/$(database)/documents/factoryInboxKeys/$(key))
+        && request.resource.data.keys().hasOnly(['ts', 'a'])
+        && request.resource.data.ts is string && request.resource.data.ts.size() <= 40
+        && request.resource.data.a is string && request.resource.data.a.size() <= 500;
+      // 読む・消すのはキーの持ち主（アプリ）だけ
+      allow read, delete: if request.auth != null
+        && get(/databases/$(database)/documents/factoryInboxKeys/$(key)).data.uid == request.auth.uid;
+    }
+    // ===== 工場リセット15：Apple Watch連携（ここまで） =====
