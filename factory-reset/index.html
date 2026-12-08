@@ -179,7 +179,7 @@ details.set summary{min-height:48px;display:flex;align-items:center;font-weight:
     <textarea id="imp" placeholder="控えておいたデータを貼り付けて「復元」" style="min-height:80px;margin-top:8px"></textarea>
     <div class="row" style="margin-top:8px"><button id="doImp">復元</button><span class="msg" id="impMsg"></span></div>
   </div>
-  <p class="note" style="margin-bottom:14px">工場リセット15 v1.2.0</p>
+  <p class="note" style="margin-bottom:14px">工場リセット15 v1.2.1</p>
 </details>
 </main>
 
@@ -686,7 +686,7 @@ else{
     ref=fbDb.collection('users').doc(u.uid).collection('factoryReset').doc('state');
     sync('同期先に接続中…');
     let first=true;const to=setTimeout(()=>{sync('同期先に接続できません（この端末に保存中）','warn');settle()},10000);
-    unsub=ref.onSnapshot(snap=>{
+    unsub=ref.onSnapshot({includeMetadataChanges:true},snap=>{
       if(snap.metadata.hasPendingWrites)return;
       if(!snap.metadata.fromCache)clearTimeout(to);
       if(first&&!snap.metadata.fromCache){
