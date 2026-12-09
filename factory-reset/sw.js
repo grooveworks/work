@@ -1,5 +1,5 @@
-// 工場リセット15 service worker v1.2.2
-const V='fr15-v1.2.2';
+// 工場リセット15 service worker v1.3.0
+const V='fr15-v1.3.0';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 const CDN=['www.gstatic.com','fonts.gstatic.com','fonts.googleapis.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});

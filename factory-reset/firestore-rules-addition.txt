@@ -1,3 +1,4 @@
+// 本番ルール(tennis-db)の match /databases/{database}/documents { ... } の中、users ブロックの下に入っているもの
     // ===== 工場リセット15：Apple Watch連携（ここから） =====
     // 連携キー：ログインした本人だけが自分用のキーを作れる
     match /factoryInboxKeys/{key} {
@@ -12,8 +13,8 @@
     match /factoryInbox/{key}/events/{id} {
       allow create: if exists(/databases/$(database)/documents/factoryInboxKeys/$(key))
         && request.resource.data.keys().hasOnly(['ts', 'a'])
-        && request.resource.data.ts is string && request.resource.data.ts.size() <= 40
-        && request.resource.data.a is string && request.resource.data.a.size() <= 500;
+        && (!('ts' in request.resource.data) || (request.resource.data.ts is string && request.resource.data.ts.size() <= 40))
+        && (!('a' in request.resource.data) || (request.resource.data.a is string && request.resource.data.a.size() <= 500));
       // 読む・消すのはキーの持ち主（アプリ）だけ
       allow read, delete: if request.auth != null
         && get(/databases/$(database)/documents/factoryInboxKeys/$(key)).data.uid == request.auth.uid;

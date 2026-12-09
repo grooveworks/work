@@ -179,7 +179,7 @@ details.set summary{min-height:48px;display:flex;align-items:center;font-weight:
     <textarea id="imp" placeholder="控えておいたデータを貼り付けて「復元」" style="min-height:80px;margin-top:8px"></textarea>
     <div class="row" style="margin-top:8px"><button id="doImp">復元</button><span class="msg" id="impMsg"></span></div>
   </div>
-  <p class="note" style="margin-bottom:14px">工場リセット15 v1.2.2</p>
+  <p class="note" style="margin-bottom:14px">工場リセット15 v1.3.0</p>
 </details>
 </main>
 
@@ -550,7 +550,16 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ---- 12/3・12/4 の4回分（段ボール各15分）を1回だけ追加。同期の突き合わせが終わってから呼ぶ ---- */
 /* ---- Apple Watch連携: 受付箱 factoryInbox/{key}/events ---- */
 const API_KEY="AIzaSyAXWAtHjBOi31FoNXZiAwW-A7ywZcDY2mM";
-const inboxURL=k=>`https://firestore.googleapis.com/v1/projects/tennis-db-ca9ae/databases/(default)/documents/factoryInbox/${k}/events?key=${API_KEY}`;
+const FS_BASE='https://firestore.googleapis.com';
+const evPath=k=>`${FS_BASE}/v1/projects/tennis-db-ca9ae/databases/(default)/documents/factoryInbox/${k}/events`;
+const inboxURL=k=>`${evPath(k)}?key=${API_KEY}`;
+/* Watchは日付を送らないので、Firestoreが受け取った時刻(createTime)をRESTで読む */
+async function createTimes(k){
+  try{const tok=await FB.auth.currentUser.getIdToken();
+    const r=await fetch(`${evPath(k)}?pageSize=100`,{headers:{Authorization:'Bearer '+tok}});
+    if(!r.ok)return {};const j=await r.json(),o={};for(const d of (j.documents||[]))o[d.name.split('/').pop()]=d.createTime;return o}
+  catch(e){return {}}
+}
 function genKey(){const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',b=new Uint8Array(40);crypto.getRandomValues(b);return [...b].map(x=>A[x%A.length]).join('')}
 let testOk=false;
 const wmsg=(t,ng)=>{const e=$('wmsg');if(e){e.textContent=t;e.className='msg'+(ng?' ng':'')}};
@@ -565,20 +574,17 @@ function renderWatch(){
   <ol class="wst">
   <li>「メニューから選択」を追加。項目を<b>スタート</b>と<b>記録</b>の2つにする <button class="cp" data-cp="スタート">スタート</button><button class="cp" data-cp="記録">記録</button></li>
   <li>「スタート」の中に「タイマーを開始」を追加し、<b>${S.set.mins}分</b>にする</li>
-  <li>「記録」の中に、ここから下を順に追加：<br>「テキスト」→ 場所リストを貼る<div class="wk">${esc(areas)}</div><button class="cp" data-cp="__areas">場所リストをコピー</button></li>
+  <li>「記録」の中に「テキスト」→ 場所リストを貼る<div class="wk">${esc(areas)}</div><button class="cp" data-cp="__areas">場所リストをコピー</button></li>
   <li>「テキストを分割」（区切り：改行）</li>
-  <li>「リストから選択」→ <b>複数を選択</b>をオン。プロンプトは <button class="cp" data-cp="どこをやった？">どこをやった？</button></li>
+  <li>「リストから選択」→ <b>複数を選択</b>をオン</li>
   <li>「テキストを結合」（区切り：改行）</li>
-  <li>「日付をフォーマット」→ 日付は<b>現在の日付</b>、フォーマットは<b>ISO 8601</b>、<b>時刻を含める</b>をオン</li>
   <li>「URLの内容を取得」→ URLを貼る <button class="cp" data-cp="__url">URLをコピー</button>
     <ul><li>方法：<b>POST</b>　本文を要求：<b>JSON</b></li>
-    <li>フィールド追加→種類「辞書」、キー <button class="cp" data-cp="fields">fields</button></li>
-    <li>その辞書の中に「辞書」キー <button class="cp" data-cp="ts">ts</button>、さらにその中に「テキスト」キー <button class="cp" data-cp="stringValue">stringValue</button>、値は<b>フォーマット済みの日付</b></li>
-    <li>fieldsの中にもう1つ「辞書」キー <button class="cp" data-cp="a">a</button>、その中に「テキスト」キー stringValue、値は<b>結合されたテキスト</b></li></ul></li>
-  <li>「辞書の値を取得」→ キー <button class="cp" data-cp="name">name</button>（入力：URLの内容）</li>
-  <li>「if文」→ 条件「値がある」。中に「結果を表示」<button class="cp" data-cp="記録しました">記録しました</button>、「その他の場合」に「結果を表示」で<b>URLの内容</b></li>
-  <li>ショートカットの詳細で「Apple Watchに表示」をオン。Watchの文字盤を長押し→編集→コンプリケーションに「ショートカット：掃除」</li>
+    <li>項目を追加→「辞書」、キー <button class="cp" data-cp="fields">fields</button></li>
+    <li>その中に「辞書」、キー <button class="cp" data-cp="a">a</button></li>
+    <li>その中に「テキスト」、キー <button class="cp" data-cp="stringValue">stringValue</button>、値は<b>結合されたテキスト</b></li></ul></li>
   </ol>
+  <p class="note">最後にショートカットの設定で「Apple Watchに表示」をオン。日付は送らなくても、受け取った時刻で記録します。場所を選ばずに送ると前回と同じ場所になります。</p>
   <p class="note">送信先キー：${esc(k.slice(0,6))}… <button class="cp" id="wre">キーを作り直す</button></p>`;
 }
 async function makeKey(){
@@ -613,27 +619,38 @@ function startInbox(){
   stopInbox();inboxKey=k;
   inboxUnsub=FB.db.collection('factoryInbox').doc(k).collection('events').onSnapshot(qs=>ingest(qs.docs),()=>{wmsg('受付箱を読めません。ルールかキーを確認してください',true)});
 }
-function ingest(docs){
+let inLatest=null,inRunning=false;
+function ingest(docs){inLatest=docs;if(!inRunning)ingestLoop()}
+async function ingestLoop(){
+  inRunning=true;
+  try{while(inLatest){const docs=inLatest;inLatest=null;await ingestOnce(docs)}}finally{inRunning=false}
+}
+async function ingestOnce(docs){
   if(!docs.length)return;
+  const needCT=docs.some(d=>{const x=d.data()||{};return !x.ts&&String(x.a||'')!=='__test__'});
+  const CT=needCT?await createTimes(inboxKey):{};
   const recs=[],drop=[];let test=false,full=0;
   for(const d of docs){
     const x=d.data()||{},a=String(x.a||'');
     if(a==='__test__'){test=true;drop.push(d);continue}
-    const dt=new Date(String(x.ts||''));
-    if(isNaN(dt)||sessions().some(z=>z.r.e===d.id)){drop.push(d);continue}
+    if(sessions().some(z=>z.r.e===d.id)){drop.push(d);continue}
+    const tsv=x.ts||CT[d.id];if(!tsv)continue;
+    const dt=new Date(String(tsv));
+    if(isNaN(dt)){drop.push(d);continue}
     const k=key(dt),L=S.log[k]||{};let slot=dt.getHours()<12?'am':'pm';if(L[slot])slot=slot==='am'?'pm':'am';
     if(L[slot]){full++;drop.push(d);continue}
-    const areas=[...new Set(a.split(/\n|、|,/).map(z=>z.trim()).filter(Boolean))];
+    let areas=[...new Set(a.split(/\n|、|,/).map(z=>z.trim()).filter(Boolean))],auto=false;
+    if(!areas.length){areas=lastAreas();auto=areas.length>0}
     for(const n of areas)if(!S.set.areas.find(z=>z.n===n))S.set.areas.push({n,d:null});
     S.log[k]=Object.assign({},L,{[slot]:{m:S.set.mins,a:areas,t:dt.getTime(),e:d.id,src:'w'}});
-    recs.push({k,slot,areas});drop.push(d);
+    recs.push({k,slot,areas,auto});drop.push(d);
   }
   if(test){testOk=true;wmsg('受付箱OK。Watchからの記録を受け取れます')}
   if(recs.length){
     const nb=newlyEarned(today());lastPop=recs[recs.length-1].k;save();
     const st=stats();
     showCele({title:'Apple Watchから記録',plus:`+${S.set.mins*recs.length}分`,badges:nb,lines:[
-      ...recs.map(r=>{const d=parseK(r.k);return `${d.getMonth()+1}/${d.getDate()} ${SL[r.slot]}：${r.areas.join('・')||'場所なし'}`}),
+      ...recs.map(r=>{const d=parseK(r.k);return `${d.getMonth()+1}/${d.getDate()} ${SL[r.slot]}：${r.areas.join('・')||'場所なし'}${r.auto?'（前回と同じ）':''}`}),
       ...(full?[`朝・昼が埋まっていた日の${full}件は取り込みませんでした`]:[]),
       `連続 ${st.cur}日 ・ 累計 ${(st.min/60).toFixed(1)}時間`]});
   }else if(full)wmsg(`朝・昼が埋まっていた日の${full}件は取り込みませんでした`);
